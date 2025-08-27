@@ -1,0 +1,187 @@
+import React, { useState } from "react";
+import { motion } from "framer-motion";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+
+// Equipos iniciales con escudos
+const initialTeams = [
+  { id: 1, name: "Barcelona", rating: 85, crest: "/crests/barcelona.png" },
+  { id: 2, name: "Real Madrid", rating: 88, crest: "/crests/madrid.png" },
+  { id: 3, name: "Atlético", rating: 83, crest: "/crests/atletico.png" },
+  { id: 4, name: "Valencia", rating: 78, crest: "/crests/valencia.png" },
+];
+
+// Generador de calendario simple
+const generateFixtures = (teams) => {
+  const fixtures = [];
+  const n = teams.length;
+  for (let i = 0; i < n - 1; i++) {
+    for (let j = i + 1; j < n; j++) {
+      fixtures.push({ home: teams[i], away: teams[j] });
+      fixtures.push({ home: teams[j], away: teams[i] });
+    }
+  }
+  return fixtures;
+};
+
+const FootballLeagueSimulator = () => {
+  const [teams, setTeams] = useState(initialTeams);
+  const [fixtures] = useState(generateFixtures(initialTeams));
+  const [results, setResults] = useState([]);
+
+  // Actualizar escudo
+  const updateTeamCrest = (id, newCrest) => {
+    setTeams((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, crest: newCrest } : t))
+    );
+  };
+
+  // Simular partido
+  const simulateMatch = (home, away) => {
+    const homeGoals = Math.round((Math.random() * home.rating) / 20);
+    const awayGoals = Math.round((Math.random() * away.rating) / 20);
+    return { home, away, homeGoals, awayGoals };
+  };
+
+  const simulateAll = () => {
+    const played = fixtures.map((f) => simulateMatch(f.home, f.away));
+    setResults(played);
+  };
+
+  // Calcular clasificación
+  const getStandings = () => {
+    const table = teams.map((t) => ({
+      ...t,
+      pts: 0,
+      gf: 0,
+      ga: 0,
+      played: 0,
+    }));
+
+    results.forEach((m) => {
+      const home = table.find((t) => t.id === m.home.id);
+      const away = table.find((t) => t.id === m.away.id);
+
+      home.played++;
+      away.played++;
+      home.gf += m.homeGoals;
+      home.ga += m.awayGoals;
+      away.gf += m.awayGoals;
+      away.ga += m.homeGoals;
+
+      if (m.homeGoals > m.awayGoals) {
+        home.pts += 3;
+      } else if (m.homeGoals < m.awayGoals) {
+        away.pts += 3;
+      } else {
+        home.pts++;
+        away.pts++;
+      }
+    });
+
+    return table.sort((a, b) => b.pts - a.pts || b.gf - b.ga - (a.gf - a.ga));
+  };
+
+  return (
+    <div className="p-6 space-y-6">
+      <motion.h1
+        className="text-3xl font-bold text-center"
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+      >
+        🏆 Football League Simulator
+      </motion.h1>
+
+      <div className="flex justify-center">
+        <Button onClick={simulateAll}>Simular Temporada</Button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Resultados */}
+        <Card>
+          <CardContent className="p-4 space-y-2">
+            <h2 className="text-xl font-semibold">Resultados</h2>
+            {results.length === 0 && <p>Aún no se han jugado partidos.</p>}
+            {results.map((m, i) => (
+              <div key={i} className="flex justify-between border-b py-1">
+                <div className="flex items-center space-x-2">
+                  <img
+                    src={m.home.crest}
+                    alt={m.home.name}
+                    className="w-6 h-6 rounded-full"
+                  />
+                  <span>{m.home.name}</span>
+                </div>
+                <span>
+                  {m.homeGoals} - {m.awayGoals}
+                </span>
+                <div className="flex items-center space-x-2">
+                  <span>{m.away.name}</span>
+                  <img
+                    src={m.away.crest}
+                    alt={m.away.name}
+                    className="w-6 h-6 rounded-full"
+                  />
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
+        {/* Clasificación */}
+        <Card>
+          <CardContent className="p-4 space-y-2">
+            <h2 className="text-xl font-semibold">Clasificación</h2>
+            <table className="w-full border-collapse">
+              <thead>
+                <tr className="border-b">
+                  <th className="text-left">Equipo</th>
+                  <th>Pts</th>
+                  <th>J</th>
+                  <th>GF</th>
+                  <th>GC</th>
+                  <th>Logo</th>
+                </tr>
+              </thead>
+              <tbody>
+                {getStandings().map((t, i) => (
+                  <tr key={t.id} className="border-b">
+                    <td className="flex items-center space-x-2">
+                      <img
+                        src={t.crest}
+                        alt={t.name}
+                        className="w-6 h-6 rounded-full"
+                      />
+                      <span>
+                        {i + 1}. {t.name}
+                      </span>
+                    </td>
+                    <td className="text-center">{t.pts}</td>
+                    <td className="text-center">{t.played}</td>
+                    <td className="text-center">{t.gf}</td>
+                    <td className="text-center">{t.ga}</td>
+                    <td>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => {
+                          const file = e.target.files[0];
+                          if (file) {
+                            const url = URL.createObjectURL(file);
+                            updateTeamCrest(t.id, url);
+                          }
+                        }}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+export default FootballLeagueSimulator;
